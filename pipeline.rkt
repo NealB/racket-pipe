@@ -42,12 +42,24 @@
 (define (~>fn . xs)
   (pipeline (append-map (λ (x) (if (pipeline? x) (pipeline-stages x) (list x))) xs)))
 
+;; The stages after "#:as name", as one stage that prints as its source text.
+(define (scope name body proc)
+  (procedure-rename
+   proc
+   (string->symbol
+    (parameterize ([print-reader-abbreviations #t])
+      (string-join (map ~s (list* '#:as name body)) " ")))))
+
 (define-syntax ~>
   (syntax-rules (! !> !!)
-    [(_ arg !> name)     (define name (~> arg !))]
-    [(_ arg !! f)        (f (~> arg !))]
-    [(_ arg !)           ((~> arg))]
-    [(_ arg1 ! arg2 ...) (~> (val (~> arg1 !)) arg2 ...)]
-    [(_ a1 a2 a3 ...)    (~> (~>fn a1 a2) a3 ...)]
-    [(_ arg ...)         (~>fn arg ...)]))
-
+    [(_ arg !> name)              (define name (~> arg !))]
+    [(_ arg !! f)                 (f (~> arg !))]
+    [(_ arg !)                    ((~> arg))]
+    [(_ arg1 ! arg2 ...)          (~> (val (~> arg1 !)) arg2 ...)]
+    ;; "#:as x" names the current value; the rest of the pipeline is its scope.
+    [(_ arg #:as x r ... !> name) (~> (~> arg #:as x r ...) !> name)]
+    [(_ arg #:as x r ... !! f)    (~> (~> arg #:as x r ...) !! f)]
+    [(_ arg #:as x r ... !)       (~> (~> arg #:as x r ...) !)]
+    [(_ arg #:as x r ...)         (~>fn arg (scope 'x '(r ...) (λ (x) ((~> r ...) x))))]
+    [(_ a1 a2 a3 ...)             (~> (~>fn a1 a2) a3 ...)]
+    [(_ arg ...)                  (~>fn arg ...)]))

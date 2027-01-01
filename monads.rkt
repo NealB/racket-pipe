@@ -1,22 +1,8 @@
 #lang racket
-;; Monads for the ~> pipeline library.
-;; Assumes the pipeline code lives next to this file as "pipeline.rkt".
 (require "pipeline.rkt")
-(provide
- ;; Maybe: stop quietly when a value is missing
- (struct-out just) (struct-out nothing) maybe lookup guard from-maybe
- ;; Result: stop with a reason when something fails
- (struct-out ok) (struct-out err) try ensure either
- ;; Many: every stage runs once per alternative
- (struct-out many) each where
- ;; Logged: carry a log alongside the value
- (struct-out logged) note traced
- ;; State: thread a hidden state through the stages
- (struct-out state) state-of with-state run-state)
 
 ;; Give a stage a readable name so pipelines print nicely.
-(define (named proc fmt . args)
-  (procedure-rename proc (string->symbol (apply format fmt args))))
+(define (named proc fmt . args) (procedure-rename proc (string->symbol (apply format fmt args))))
 
 (define (name-of f) (or (object-name f) 'λ))
 
@@ -47,6 +33,9 @@
 ;; Exit, for use after !! : unwrap, or fall back to default.
 (define ((from-maybe default) m)
   (if (just? m) (just-v m) default))
+
+(define get-maybe
+        (from-maybe #f))
 
 ;; ---------------------------------------------------------------- Result
 ;; (ok v) carries on; (err reason) skips every remaining stage.
@@ -141,3 +130,22 @@
 ;; Exit, for use after !! : run from s0, returns (cons value final-state).
 (define ((run-state s0) m)
   ((state-run m) s0))
+
+
+(provide
+
+ ;; Maybe: stop quietly when a value is missing
+ (struct-out just) (struct-out nothing) maybe lookup guard from-maybe get-maybe
+
+ ;; Result: stop with a reason when something fails
+ (struct-out ok) (struct-out err) try ensure either
+
+ ;; Many: every stage runs once per alternative
+ (struct-out many) each where
+
+ ;; Logged: carry a log alongside the value
+ (struct-out logged) note traced
+ ;; State: thread a hidden state through the stages
+
+ (struct-out state) state-of with-state run-state)
+
